@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>SmartDesk — AI Support Agent</title>
+  <link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0a0e1a;
+      --surface: #111827;
+      --surface2: #1a2235;
+      --border: #1e2d45;
+      --accent: #00d4ff;
+      --accent2: #7c3aed;
+      --user-bubble: #1e3a5f;
+      --bot-bubble: #151f30;
+      --text: #e2e8f0;
+      --muted: #64748b;
+      --success: #10b981;
+    }
+
+    body {
+      font-family: 'Sora', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* Animated background grid */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(0,212,255,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,212,255,0.03) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* Glow orbs */
+    .orb {
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(80px);
+      opacity: 0.15;
+      pointer-events: none;
+      z-index: 0;
+    }
+    .orb-1 { width: 400px; height: 400px; background: var(--accent); top: -100px; right: -100px; }
+    .orb-2 { width: 300px; height: 300px; background: var(--accent2); bottom: -50px; left: -50px; }
+
+    .app-wrapper {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 760px;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      padding: 20px 16px;
+      gap: 16px;
+    }
+
+    /* Header */
+    .header {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 16px 20px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+    }
+
+    .logo {
+      width: 42px;
+      height: 42px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      flex-shrink: 0;
+    }
+
+    .header-info h1 { font-size: 1.1rem; font-weight: 700; color: var(--text); }
+    .header-info p { font-size: 0.75rem; color: var(--muted); margin-top: 2px; }
+
+    .status-dot {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.75rem;
+      color: var(--success);
+    }
+    .status-dot::before {
+      content: '';
+      width: 7px; height: 7px;
+      background: var(--success);
+      border-radius: 50%;
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse {
+      0%,100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+
+    /* Chat area */
+    .chat-area {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      padding: 4px 2px;
+      scrollbar-width: thin;
+      scrollbar-color: var(--border) transparent;
+    }
+
+    .bubble-row {
+      display: flex;
+      align-items: flex-end;
+      gap: 10px;
+      animation: fadeUp 0.3s ease;
+    }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .bubble-row.user { flex-direction: row-reverse; }
+
+    .avatar {
+      width: 32px; height: 32px;
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 14px;
+      flex-shrink: 0;
+    }
+    .avatar.bot { background: linear-gradient(135deg, var(--accent), var(--accent2)); }
+    .avatar.user { background: var(--user-bubble); border: 1px solid var(--border); }
+
+    .bubble {
+      max-width: 72%;
+      padding: 12px 16px;
+      border-radius: 16px;
+      font-size: 0.875rem;
+      line-height: 1.6;
+      white-space: pre-wrap;
+    }
+    .bubble.bot {
+      background: var(--bot-bubble);
+      border: 1px solid var(--border);
+      border-bottom-left-radius: 4px;
+    }
+    .bubble.user {
+      background: var(--user-bubble);
+      border: 1px solid #2a4a7a;
+      border-bottom-right-radius: 4px;
+      color: #bfdbfe;
+    }
+
+    /* Typing indicator */
+    .typing-dots {
+      display: flex; gap: 5px; padding: 4px 0;
+    }
+    .typing-dots span {
+      width: 7px; height: 7px;
+      background: var(--accent);
+      border-radius: 50%;
+      animation: bounce 1.2s infinite;
+      opacity: 0.6;
+    }
+    .typing-dots span:nth-child(2) { animation-delay: 0.2s; }
+    .typing-dots span:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes bounce {
+      0%,80%,100% { transform: translateY(0); }
+      40% { transform: translateY(-6px); }
+    }
+
+    /* Suggestions */
+    .suggestions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 0 2px;
+    }
+
+    .suggestion-chip {
+      padding: 6px 14px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      font-size: 0.78rem;
+      color: var(--accent);
+      cursor: pointer;
+      transition: all 0.2s;
+      font-family: 'Sora', sans-serif;
+    }
+    .suggestion-chip:hover {
+      background: var(--border);
+      border-color: var(--accent);
+    }
+
+    /* Input area */
+    .input-area {
+      display: flex;
+      align-items: flex-end;
+      gap: 10px;
+      padding: 14px 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+    }
+
+    textarea {
+      flex: 1;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: var(--text);
+      font-family: 'Sora', sans-serif;
+      font-size: 0.875rem;
+      resize: none;
+      max-height: 120px;
+      line-height: 1.5;
+      padding: 2px 0;
+    }
+    textarea::placeholder { color: var(--muted); }
+
+    .send-btn {
+      width: 40px; height: 40px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: transform 0.15s, opacity 0.15s;
+    }
+    .send-btn:hover { transform: scale(1.05); }
+    .send-btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+    .send-btn svg { width: 18px; height: 18px; fill: white; }
+
+    .reset-btn {
+      background: none;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--muted);
+      font-size: 0.72rem;
+      font-family: 'Sora', sans-serif;
+      padding: 4px 10px;
+      cursor: pointer;
+      transition: all 0.2s;
+      align-self: center;
+    }
+    .reset-btn:hover { color: var(--text); border-color: var(--muted); }
+
+    .footer-note {
+      text-align: center;
+      font-size: 0.68rem;
+      color: var(--muted);
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .footer-note span { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <div class="orb orb-1"></div>
+  <div class="orb orb-2"></div>
+
+  <div class="app-wrapper">
+    <div class="header">
+      <div class="logo">🤖</div>
+      <div class="header-info">
+        <h1>SmartDesk AI</h1>
+        <p>Powered by Gemini 1.5 Flash · Agent Development Kit</p>
+      </div>
+      <div class="status-dot">Online</div>
+    </div>
+
+    <div class="chat-area" id="chatArea">
+      <div class="bubble-row">
+        <div class="avatar bot">🤖</div>
+        <div class="bubble bot">👋 Hi! I'm <strong>SmartDesk</strong>, your AI support agent powered by Gemini.
+
+I can help you with product questions, troubleshooting, and general support. What can I assist you with today?</div>
+      </div>
+    </div>
+
+    <div class="suggestions" id="suggestions">
+      <button class="suggestion-chip" onclick="sendSuggestion(this)">🔧 How do I reset my password?</button>
+      <button class="suggestion-chip" onclick="sendSuggestion(this)">📦 Track my order</button>
+      <button class="suggestion-chip" onclick="sendSuggestion(this)">💳 Billing questions</button>
+      <button class="suggestion-chip" onclick="sendSuggestion(this)">🚀 Getting started guide</button>
+    </div>
+
+    <div class="input-area">
+      <textarea id="userInput" rows="1" placeholder="Type your message…" onkeydown="handleKey(event)" oninput="autoResize(this)"></textarea>
+      <button class="reset-btn" onclick="resetChat()">↺ New</button>
+      <button class="send-btn" id="sendBtn" onclick="sendMessage()">
+        <svg viewBox="0 0 24 24"><path d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg>
+      </button>
+    </div>
+
+    <div class="footer-note">
+      Built with <span>Gemini API · ADK · Cloud Run</span> · Track 1 Submission
+    </div>
+  </div>
+
+  <script>
+    const sessionId = 'session_' + Math.random().toString(36).substr(2, 9);
+
+    function autoResize(el) {
+      el.style.height = 'auto';
+      el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+    }
+
+    function handleKey(e) {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        sendMessage();
+      }
+    }
+
+    function sendSuggestion(btn) {
+      const text = btn.textContent.replace(/^[^\s]+\s/, '');
+      document.getElementById('userInput').value = text;
+      document.getElementById('suggestions').style.display = 'none';
+      sendMessage();
+    }
+
+    function addBubble(text, role) {
+      const area = document.getElementById('chatArea');
+      const row = document.createElement('div');
+      row.className = 'bubble-row ' + role;
+
+      const avatar = document.createElement('div');
+      avatar.className = 'avatar ' + role;
+      avatar.textContent = role === 'bot' ? '🤖' : '👤';
+
+      const bubble = document.createElement('div');
+      bubble.className = 'bubble ' + role;
+      bubble.textContent = text;
+
+      row.appendChild(avatar);
+      row.appendChild(bubble);
+      area.appendChild(row);
+      area.scrollTop = area.scrollHeight;
+      return bubble;
+    }
+
+    function addTyping() {
+      const area = document.getElementById('chatArea');
+      const row = document.createElement('div');
+      row.className = 'bubble-row';
+      row.id = 'typingRow';
+
+      const avatar = document.createElement('div');
+      avatar.className = 'avatar bot';
+      avatar.textContent = '🤖';
+
+      const bubble = document.createElement('div');
+      bubble.className = 'bubble bot';
+      bubble.innerHTML = '<div class="typing-dots"><span></span><span></span><span></span></div>';
+
+      row.appendChild(avatar);
+      row.appendChild(bubble);
+      area.appendChild(row);
+      area.scrollTop = area.scrollHeight;
+    }
+
+    function removeTyping() {
+      const el = document.getElementById('typingRow');
+      if (el) el.remove();
+    }
+
+    async function sendMessage() {
+      const input = document.getElementById('userInput');
+      const btn = document.getElementById('sendBtn');
+      const msg = input.value.trim();
+      if (!msg) return;
+
+      document.getElementById('suggestions').style.display = 'none';
+      addBubble(msg, 'user');
+      input.value = '';
+      input.style.height = 'auto';
+      btn.disabled = true;
+      addTyping();
+
+      try {
+        const res = await fetch('/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ message: msg, session_id: sessionId })
+        });
+        const data = await res.json();
+        removeTyping();
+        addBubble(data.reply || data.error || 'Something went wrong.', 'bot');
+      } catch (e) {
+        removeTyping();
+        addBubble('Network error. Please try again.', 'bot');
+      } finally {
+        btn.disabled = false;
+        input.focus();
+      }
+    }
+
+    async function resetChat() {
+      await fetch('/reset', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ session_id: sessionId })
+      });
+      const area = document.getElementById('chatArea');
+      area.innerHTML = `
+        <div class="bubble-row">
+          <div class="avatar bot">🤖</div>
+          <div class="bubble bot">👋 Hi! I'm <strong>SmartDesk</strong>, your AI support agent. How can I help you today?</div>
+        </div>`;
+      document.getElementById('suggestions').style.display = 'flex';
+    }
+  </script>
+</body>
+</html>
